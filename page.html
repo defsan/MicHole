@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MicHole · Sound playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1016;color:#f6f8ff;font:14px -apple-system,BlinkMacSystemFont,sans-serif;--mint:#65efd2;--pink:#ff938e;--line:#28323f}main{max-width:996px;padding:28px;margin:auto}
+header,section,footer,.name,.controls,button,.brand,label{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}img{width:48px}.brand{font-size:18px;font-weight:650;gap:7px}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.045em;margin:26px 0 8px}p,label,small,#note{color:#a8b5c6}p{margin:0 0 24px;line-height:1.5}
+input{accent-color:var(--mint);width:110px}
+button,a{color:inherit;font:inherit;text-decoration:none;border:0;cursor:pointer;background:#202935;border-radius:10px;padding:10px 14px;justify-content:center;font-weight:550}
+button:hover,a:hover{filter:brightness(1.23)}button:active{transform:scale(.98)}
+section{padding:10px 14px;min-height:64px;border:1px solid transparent;border-bottom-color:var(--line);justify-content:space-between}
+section.picked{border-color:#38756f;background:#132927;border-radius:14px}
+.name{text-align:left;justify-content:flex-start;padding:0;background:transparent;width:205px;font-size:16px}
+small{display:block;font-size:12px;font-weight:400;margin-top:3px}
+i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #425165;color:#abb9ca;font:12px ui-monospace,monospace}
+.picked i,a{background:var(--mint);color:#0b2221;border-color:transparent}
+.controls{flex:1;justify-content:flex-end}.controls button{flex:1;max-width:218px;font-size:13px;height:40px}
+.controls button:first-child{max-width:112px;color:white}
+.mute{color:var(--pink)}.live{color:var(--mint)}
+.wave{display:flex;gap:2px;align-items:center;justify-content:center;flex:1}
+b{background:currentColor;width:2px;border-radius:2px}
+.playing{box-shadow:0 0 0 1px currentColor inset;background:#324051}
+footer{position:sticky;bottom:0;background:#131b25;border:1px solid #354153;padding:16px 20px;border-radius:16px;box-shadow:0 8px 35px #0008;margin-top:18px}a{padding:13px 18px;white-space:nowrap}
+#choice{font-size:18px}#note{font-size:12px;margin-top:4px}output{width:38px}
+@media(max-width:900px){.wave b:nth-child(even){display:none}.name{width:145px}.controls{gap:6px}}
+@media(max-width:720px){section{align-items:stretch;flex-direction:column}main{padding:15px}.name{width:100%}.name small{display:inline;margin-left:10px}.controls button{padding:8px;gap:5px}.wave,label span{display:none}footer{padding:12px}a{font-size:12px;padding:12px}input{width:76px}}
+</style>
+<main><header><div class="brand"><img alt="" src="data:image/png;base64,__ICON__">MicHole</div><label><span>Preview volume</span><input id="vol" aria-label="Preview volume" type="range" min="0" max="100" value="75"><output id="level">75%</output></label></header>
+<h1>Sound playground</h1><p>Play a pair to hear mute first, then unmute. Previews leave your microphone alone.</p>
+<div id="list"></div>
+<footer><div><strong id="choice"></strong><div id="note" aria-live="polite">Confirm in MicHole to save this pair.</div></div><a id="apply">Use in MicHole ↗</a></footer></main>
+<script>
+const pairs=__PAIRS__, $=id=>document.getElementById(id)
+let current, timer, token=0
+function pick(i){
+ document.querySelectorAll('section').forEach((r,j)=>{r.classList.toggle('picked',j===i);r.querySelector('i').textContent=j===i?'✓':String(j+1).padStart(2,'0');r.querySelector('.name').setAttribute('aria-pressed',j===i)})
+ $('choice').textContent=pairs[i][0];$('apply').href='michole://sound/'+pairs[i][0]
+ $('note').textContent='Confirm in MicHole to save this pair.'
+}
+function stop(){
+ token++;clearTimeout(timer);if(current)current.pause()
+ document.querySelectorAll('.playing').forEach(b=>b.classList.remove('playing'))
+}
+function play(i,mode){
+ stop();pick(i);const id=token,row=$('list').children[i],buttons=row.querySelectorAll('.controls button')
+ function run(k){
+  if(token!==id)return
+  const btn=buttons[k+1];btn.classList.add('playing')
+  current=new Audio('data:audio/wav;base64,'+pairs[i][k+2][0]);current.volume=$('vol').value/100
+  current.onended=()=>{if(token!==id)return;btn.classList.remove('playing');if(mode===-1&&k===0)timer=setTimeout(()=>run(1),380)}
+  current.play().catch(()=>{if(token===id)$('note').textContent='Open this file in Safari or Chrome to play audio.'})
+ }
+ run(Math.max(0,mode))
+}
+pairs.forEach(([name,desc,m,u],i)=>{
+ const row=document.createElement('section')
+ const wave=x=>'<span class="wave" aria-hidden="true">'+x[1].map(h=>'<b style="height:'+h+'px"></b>').join('')+'</span>'
+ row.innerHTML='<button class="name"><i></i><span>'+name+'<small>'+desc+'</small></span></button><div class="controls"><button>▶ &nbsp; Pair</button><button class="mute">Mute '+wave(m)+'</button><button class="live">Unmute '+wave(u)+'</button></div>'
+ row.querySelector('.name').onclick=()=>{stop();pick(i)}
+ row.querySelectorAll('.controls button').forEach((b,j)=>{b.setAttribute('aria-label',name+' '+['pair','mute','unmute'][j]);b.onclick=()=>play(i,j-1)})
+ $('list').append(row)
+})
+$('vol').oninput=e=>{$('level').value=e.target.value+'%';if(current)current.volume=e.target.value/100}
+$('apply').onclick=()=>{stop();$('note').textContent='Allow the browser to open MicHole, then confirm.'}
+onkeydown=e=>{if(e.key==='Escape')stop()}
+pick(0)
+</script></html>
