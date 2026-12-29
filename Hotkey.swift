@@ -71,7 +71,7 @@ struct ShortcutEditor: View {
                         if panel.runModal() == .OK, let url=panel.url,let id=Bundle(url:url)?.bundleIdentifier {target=id}
                     }
                 }
-            } else { Text("Opens Codex and sends ⌃⇧V to toggle voice chat.").foregroundStyle(.secondary) }
+            } else { Text("Double-press to start voice in the most recent Codex chat, including text chats. Double-press again to end the active chat.").foregroundStyle(.secondary) }
         }.padding(14).background(RoundedRectangle(cornerRadius:12).fill(Color.secondary.opacity(0.08)))
         .onChange(of:custom){cancel()}.onDisappear{cancel()}
         .onReceive(NotificationCenter.default.publisher(for:NSWindow.didResignKeyNotification)){_ in cancel()}

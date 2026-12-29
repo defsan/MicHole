@@ -72,7 +72,7 @@ final class MicHole: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: ["volume": 1.0])
-        UserDefaults.standard.register(defaults: ["doublePressVoice":false])
+        UserDefaults.standard.register(defaults: ["doublePressVoice":false,"sayReady":false])
         voiceStatus.isEnabled = false
         selected.isEnabled = false
         menu.autoenablesItems = false
@@ -178,7 +178,7 @@ final class MicHole: NSObject, NSApplicationDelegate {
         let stream = Process()
         let pipe = Pipe()
         stream.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        stream.arguments = ["stream", "--style", "ndjson", "--predicate", "(" + Press.predicate + ") OR (" + DoublePress.predicate + ")"]
+        stream.arguments = ["stream", "--style", "ndjson", "--predicate", "(" + Press.predicate + ") OR (" + DoublePress.predicate + ") OR (" + Hangup.predicate + ") OR (" + StopAttempt.predicate + ")"]
         stream.standardOutput = pipe
         stream.standardError = FileHandle.nullDevice
         listener.title = "Starting stem listener…"
@@ -218,6 +218,9 @@ final class MicHole: NSObject, NSApplicationDelegate {
             buffer.removeSubrange(...end)
             guard let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                   let message = json["eventMessage"] as? String else { continue }
+            if message.hasPrefix(StopAttempt.activated) { voice.siriChanged(true); continue }
+            if message.hasPrefix(StopAttempt.deactivated) { voice.siriChanged(false); continue }
+            if message.hasPrefix(Hangup.prefix) { voice.endCall(message); continue }
             if message.hasPrefix(DoublePress.prefix) { voice.receive(message); continue }
             if press.accept(message, at: ProcessInfo.processInfo.systemUptime, device: Input.current?.id) {
                 flip("Stem")
@@ -232,6 +235,9 @@ final class MicHole: NSObject, NSApplicationDelegate {
     }
 }
 
+if CommandLine.arguments.contains("--check-access") {
+    exit(Int32(10 + AccessState.current().rawValue))
+}
 let app = NSApplication.shared
 let delegate = MicHole()
 app.delegate = delegate

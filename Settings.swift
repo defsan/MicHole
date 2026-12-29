@@ -35,10 +35,12 @@ final class Preview: ObservableObject {
 
 struct PreferencesView: View {
     @AppStorage("pair") var selection = "Pebble"
+    @AppStorage("sayReady") var sayReady = false
     @AppStorage("silent") var silent = false
     @AppStorage("volume") var volume = 1.0
     @ObservedObject var preview: Preview
     @ObservedObject var voice: GestureAction
+    @StateObject private var access = AccessGuide()
     @AppStorage("doublePressVoice") var doublePressVoice = false
     let input: Route
     let output: Route
@@ -60,6 +62,11 @@ struct PreferencesView: View {
                     Image(systemName: "speaker.wave.2")
                     Slider(value: $volume, in: 0.05...1).frame(width: 120).accessibilityLabel("Cue volume")
                     Text("\(Int((volume*100).rounded()))%").monospacedDigit().frame(width: 42)
+                }
+                HStack {
+                    Toggle("Say “Ready” when listening for a Codex double press", isOn: $sayReady).disabled(silent)
+                    Spacer()
+                    Button("Preview") { preview.play("Ready","") }
                 }
                 HStack {
                     Text("Choose a name to save it. Play previews without changing your mic.").foregroundStyle(.secondary)
@@ -97,10 +104,23 @@ struct PreferencesView: View {
                     Toggle("Enable AirPods double press", isOn: $doublePressVoice).toggleStyle(.switch)
                     if doublePressVoice { ShortcutEditor() }
                     Text(voice.status).font(.callout).foregroundStyle(.secondary)
-                    if doublePressVoice && !voice.permitted {
-                        Button("Allow Accessibility…") { voice.requestAccess() }
+                    if doublePressVoice && !voice.lastHangup.isEmpty && voice.lastHangup != voice.status {
+                        Text(voice.lastHangup).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("When audio is idle, MicHole uses a silent player to receive Next Track. It can appear in Now Playing and take over media controls. Calls and active playback keep their usual controls.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal:false, vertical:true)
+                    if doublePressVoice {
+                        HStack {
+                            if voice.permitted && AXIsProcessTrusted() {
+                                Label("Accessibility enabled",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
+                            } else {
+                                Button("Set Up Accessibility…") { access.show() }.buttonStyle(.borderedProminent)
+                            }
+                            if !voice.permitted || !AXIsProcessTrusted() {
+                                Button("Restart MicHole") { access.restart() }.disabled(access.restarting)
+                            }
+                        }
+                        if !access.error.isEmpty { Text(access.error).foregroundStyle(.red) }
+                    }
+                    Text("When audio is idle, MicHole uses a silent player to receive Next Track. It can appear in Now Playing and take over media controls. Active playback may take priority. In calls macOS may also activate Siri or hang up.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal:false, vertical:true)
                     Divider()
                     Toggle("Start at login", isOn: Binding(get: { login == .enabled },set: { _ in
                         startup()
@@ -109,7 +129,14 @@ struct PreferencesView: View {
                     if login == .requiresApproval {
                         Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                     }
-                }.padding(4) }.onAppear { login = SMAppService.mainApp.status }
+                }.padding(4) }.onAppear {
+                    login = SMAppService.mainApp.status
+                    if CommandLine.arguments.contains("--setup-access") && doublePressVoice && !voice.permitted {
+                        DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
+                            if !voice.permitted { access.show() }
+                        }
+                    }
+                }
                 Spacer()
             }
         }.padding(20).frame(minWidth: 600, minHeight: 380)

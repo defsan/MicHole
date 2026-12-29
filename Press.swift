@@ -44,3 +44,46 @@ struct DoublePress {
         return true
     }
 }
+
+struct Hangup {
+    static let prefix = "Received call hangup event (AT+CHUP) from device "
+    static let predicate = "process == \"bluetoothd\" AND category == \"Server.Handsfree\" AND eventMessage BEGINSWITH \"\(prefix)\""
+    private var last = -Double.infinity
+    mutating func accept(_ message: String, devices: [String], at now: Double) -> Bool {
+        guard message.hasPrefix(Self.prefix), now-last > 2 else {return false}
+        let address = message.dropFirst(Self.prefix.count).prefix(17).replacingOccurrences(of:":",with:"-").uppercased()
+        guard address.count == 17, devices.contains(where: { $0.uppercased().hasPrefix(address + ":") }) else {return false}
+        last = now
+        return true
+    }
+}
+
+struct StopAttempt {
+    static let activated = "[AccessoryController] Siri Activated."
+    static let deactivated = "[AccessoryController] Siri Deactivated."
+    static let predicate = #"process == "mediaremoted" AND (eventMessage BEGINSWITH "[AccessoryController] Siri Activated." OR eventMessage BEGINSWITH "[AccessoryController] Siri Deactivated.")"#
+    enum Decision { case wait, press, ended, timeout }
+    let started: Double
+    private(set) var presses = 0
+    private var lastPress = -Double.infinity
+    private var idleSince: Double?
+    init(at time: Double) { started = time }
+
+    mutating func decide(at time: Double, siri: Bool, input: Bool?, button: Bool) -> Decision {
+        if time-started >= 14 { return .timeout }
+        if siri || time-started < 0.35 {
+            idleSince = nil
+            return .wait
+        }
+        if input == false && !button {
+            let since = idleSince ?? time
+            idleSince = since
+            return time-since >= 0.9 ? .ended : .wait
+        }
+        idleSince = nil
+        guard input == true, button, presses < 4, time-lastPress >= 1.5 else { return .wait }
+        presses += 1
+        lastPress = time
+        return .press
+    }
+}

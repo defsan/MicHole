@@ -12,9 +12,13 @@ All clients using the selected microphone are affected. Switching devices does n
 
 ## AirPods double press (experimental)
 
-In Settings → General, enable AirPods double press. Grant MicHole Accessibility access in macOS when prompted. The Codex Voice preset activates the desktop app and sends Control-Shift-V. Keep your intended chat open. To use another action, select Custom shortcut and record a modifier with a key or a function key. Choose Current app for a normal system keystroke, or choose an installed application to activate and target. Escape cancels recording. A shortcut can run immediately, so choose one you are comfortable triggering by accident.
+In Settings → General, enable AirPods double press. Grant MicHole Accessibility access in macOS when prompted. The Codex Voice preset opens the most recent non-archived desktop conversation (including text chats) and clicks the visible “Start voice chat” button after checking the focused title twice. It skips “New voice chat” and cancels if the current composer is busy or unavailable. The Sound tab lets you preview and enable the optional spoken “Ready” cue. It plays once when the Codex double-press listener starts, subject to confirmation volume and mute settings. It reads only the ID and name from the local Codex thread index in read-only mode. Missing metadata, a changed database schema or a title mismatch can prevent startup. Duplicate chat titles cannot be distinguished by the focus check. To use another action, select Custom shortcut and record a modifier with a key or a function key. Choose Current app for a normal system keystroke, or choose an installed application to activate and target. Escape cancels recording. A shortcut can run immediately, so choose one you are comfortable triggering by accident.
 
-MicHole checks for connected devices with “AirPods” in their name. They need not be the default input or output. While audio is idle, a looping silent player requests macOS media controls. It may replace another app in Now Playing and affect media keys. The shortcut requires both a Bluetooth Next Track event matching a connected AirPods device and a matching player command within 1.2 seconds. The receiver pauses during microphone use and other audio playback. Another player can take control, so normal media actions may still occur. During a call a double press may hang up or trigger Siri. The feature does not override those actions.
+MicHole checks for connected devices with “AirPods” in their name. They need not be the default input or output. While audio is idle, a looping silent player requests macOS media controls. It may replace another app in Now Playing and affect media keys. The shortcut requires both a Bluetooth Next Track event matching a connected AirPods device and a matching player command within 1.2 seconds. The receiver pauses during microphone use and other audio playback. Another player can take control, so normal media actions may still occur. During a call a double press may hang up or trigger Siri. With the Codex preset, MicHole also listens for the AirPods hangup signal, checks for microphone input from Codex and presses its English Stop voice chat button via Accessibility. It cannot prevent the native call or Siri action. The end action never sends a toggle shortcut. After rebuilding, macOS may require fresh Accessibility approval and a relaunch.
+
+## Accessibility setup
+
+Open Settings → General → Set Up Accessibility. The floating guide opens the Accessibility list and lets you drag the installed app into it. Turn on MicHole yourself. If an older build is already on but shortcuts remain blocked, remove its row first. While the guide is open, a short-lived instance of the installed executable checks permission without requesting access. If the fresh check succeeds before the main process notices, choose Restart MicHole to return to General. This also works manually from General. No permissions are reset automatically.
 
 ## Devices
 
@@ -35,6 +39,8 @@ Use Swift command line tools. Run ./install.sh to build, ad-hoc sign, install in
     work/test
     swiftc Hotkey.swift ShortcutTests.swift -o work/shortcut-test
     work/shortcut-test
+    swiftc Input.swift Routing.swift CallControl.swift Recent.swift RecentTests.swift -o work/recent-test
+    work/recent-test
 
 With idle, unmuted AirPods as the default input, work/test --device briefly mutes, restores and prints the final state. For an end-to-end test, dictate a phrase, press once, wait for red, speak a second phrase, press again and wait for green. Verify the middle phrase is missing from the transcript.
 
